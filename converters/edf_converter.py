@@ -73,7 +73,7 @@ def convert_edf(file_path, channels=None, organism=None, species=None,
 
         signal = np.array(signal_list).T
         n_samples = signal.shape[0]
-        time = np.linspace(0, n_samples / fs, n_samples, dtype=np.float64)
+        time = np.arange(n_samples, dtype=np.float64) / fs
 
         file_header = edf_file.getHeader()
 

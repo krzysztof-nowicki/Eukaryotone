@@ -130,7 +130,7 @@ def process_music_folder(input_folder: str, output_folder: str):
 
             print("   OK")
 
-        except Exception as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
 
             stats["failed"] += 1
 

@@ -6,8 +6,10 @@ This module contains the base Signal class (raw values + timing + plotting).
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
-from typing import List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from matplotlib import pyplot as plt
@@ -20,12 +22,21 @@ except ImportError:
     wavfile = None
 
 
-@dataclass
+# NPZ keys shared by every Signal subclass; subclasses add their metadata keys next to these.
+CORE_NPZ_KEYS = ("signal", "time", "fs", "channel_names", "metadata")
+
+
+# eq=False: the generated __eq__ would compare numpy arrays and raise "truth value is ambiguous"
+@dataclass(eq=False)
 class Signal:
     """Raw multichannel signal with timing information and plotting helpers.
 
+    This is the domain-agnostic part shared by bio and music signals: anything
+    that only needs samples + timing (feature extraction, the gestalt, models)
+    should accept a Signal and never look at subclass metadata.
+
     Attributes:
-        values: numpy array of shape (n_samples, n_channels)
+        values: numpy array of shape (n_samples, n_channels); 1D input becomes (n_samples, 1)
         fs: sampling frequency in Hz
         channels: list of channel names
         time: optional time axis (numpy array)
@@ -37,10 +48,99 @@ class Signal:
     time: Optional[np.ndarray] = None
 
     def __post_init__(self) -> None:
+        if self.values is not None and np.ndim(self.values) == 1:
+            self.values = np.asarray(self.values).reshape(-1, 1)
         if self.time is None and self.values is not None and self.fs:
             n_samples = int(self.values.shape[0])
-            # time from 0 to duration (inclusive of last sample)
-            self.time = np.linspace(0, n_samples / float(self.fs), n_samples, dtype=np.float64)
+            # sample k is taken at k / fs; the last sample is at (n - 1) / fs
+            self.time = np.arange(n_samples, dtype=np.float64) / float(self.fs)
+
+    @property
+    def n_samples(self) -> int:
+        """Number of samples per channel."""
+        return int(self.values.shape[0])
+
+    @property
+    def n_channels(self) -> int:
+        """Number of channels."""
+        return int(self.values.shape[1])
+
+    @property
+    def duration(self) -> float:
+        """Recording length in seconds."""
+        return self.n_samples / float(self.fs)
+
+    def to_mono(self, channel: Optional[int] = None) -> np.ndarray:
+        """(n_samples,) float64. channel=None averages channels, an int picks one.
+
+        For multi-electrode bio recordings prefer picking a channel: averaging
+        differential electrodes can cancel the signal out.
+        """
+        values = np.asarray(self.values, dtype=np.float64)
+        return values.mean(axis=1) if channel is None else values[:, channel]
+
+    def notch_filter(self, freq: float = 50.0, q: float = 30.0) -> "Signal":
+        """Apply an IIR notch filter to remove narrowband powerline hum (50 Hz or 60 Hz).
+
+        Uses zero-phase filtering ('scipy.signal.filtfilt'). If 'fs <= 2 * freq' (Nyquist limit)
+        or the signal is too short for filtering, returns a copy unchanged.
+        Returns a new instance of the same class (preserving subclass metadata).
+        """
+        if scipy_signal is None:
+            raise ImportError("scipy is required for notch filtering. Install with: pip install scipy")
+        if self.values is None or len(self.values) == 0:
+            return self
+
+        # Check Nyquist condition and minimum length for filtfilt (requires padlen < len(x))
+        if self.fs <= 2.0 * freq or len(self.values) <= 15:
+            new_values = self.values.copy()
+        else:
+            b, a = scipy_signal.iirnotch(freq, q, self.fs)
+            new_values = scipy_signal.filtfilt(b, a, self.values, axis=0).astype(np.float32)
+
+        kwargs = {
+            "values": new_values,
+            "fs": self.fs,
+            "channels": list(self.channels),
+            "time": None if self.time is None else self.time.copy(),
+        }
+        if hasattr(self, "metadata"):
+            kwargs["metadata"] = copy.deepcopy(self.metadata)
+        return self.__class__(**kwargs)
+
+    def _save_npz(self, file_path: str, extra: Dict[str, Any], **metadata_fields: Any) -> None:
+        """Write the shared NPZ schema plus subclass metadata fields."""
+        np.savez(
+            str(Path(file_path)),
+            signal=self.values.astype(np.float32),
+            time=self.time.astype(np.float64) if self.time is not None else np.array([], dtype=np.float64),
+            fs=np.float32(self.fs),
+            channel_names=np.array(self.channels, dtype=object),
+            metadata=np.array(extra, dtype=object),
+            **metadata_fields,
+        )
+
+    @staticmethod
+    def _read_npz(file_path: str) -> Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any]]:
+        """Read an NPZ written by _save_npz.
+
+        Returns (signal kwargs for the constructor, extra dict, remaining fields).
+        The file is closed before returning (an open NpzFile locks the file on Windows).
+        """
+        with np.load(file_path, allow_pickle=True) as data:
+            time = data['time']
+            core = {
+                "values": data['signal'],
+                "fs": float(data['fs']),
+                # pylint: disable=not-an-iterable
+                "channels": [str(c) for c in data['channel_names']],
+                "time": time if len(time) > 0 else None,
+            }
+            # pylint: disable=no-member
+            metadata_obj = data['metadata'].tolist() if 'metadata' in data.files else {}
+            extra = metadata_obj if isinstance(metadata_obj, dict) else {}
+            fields = {key: data[key].tolist() for key in data.files if key not in CORE_NPZ_KEYS}
+        return core, extra, fields
 
     def listen(self, volume: float = 1.0, play_speed: float = 1.0) -> None:
         """Play the signal as audio.

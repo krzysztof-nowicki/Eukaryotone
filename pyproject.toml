@@ -16,3 +16,8 @@ max-branches = 20
 
 [tool.pylint.similarities]
 min-similarity-lines = 15
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+

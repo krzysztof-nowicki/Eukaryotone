@@ -5,16 +5,25 @@ EDF files into the standardized BioSignal NPZ format using the
 converters in the 'converters' package.
 """
 
-import os
 import sys
 from pathlib import Path
 import json
 
+# Must run before the project imports below, otherwise it has no effect.
+sys.path.insert(0, str(Path(__file__).parent))
+
+# pylint: disable=wrong-import-position
 from converters.wav_converter import convert_wav
 from converters.csv_converter import convert_csv
 from converters.edf_converter import convert_edf
 
-sys.path.insert(0, str(Path(__file__).parent))
+KNOWN_PLANT_GENERA = (
+    "Araucaria", "Capsicum", "Cyperus", "Daucus", "Dionaea", "Drosera",
+    "Hedera", "Impatiens", "Liquidambar", "Melissa", "Mentha", "Mimosa",
+    "Ocimum", "Origanum", "Peperomia", "Plectranthus", "Polypodiopsida",
+    "Rosa", "Ruta", "Salvia", "Solanum", "Trifolium",
+)
+
 
 def detect_organism_from_path(file_path):
     """
@@ -22,6 +31,7 @@ def detect_organism_from_path(file_path):
     
     Returns: (organism, species, recording_type, source)
     """
+    path_obj = Path(file_path)
     path_str = str(file_path).lower()
 
     # Defaults
@@ -33,8 +43,25 @@ def detect_organism_from_path(file_path):
     if any(x in path_str for x in ['plant', 'drosera', 'mimosa', 'tomato', 'araucaria']):
         organism = "plant"
         source = "Plant_Recording"
-        species = os.path.basename(os.path.dirname(path_str))
         recording_type = "plant_type_recording"
+
+        # Determine plant species / genus:
+        # Prefer the folder directly under 'plants' or 'plant'
+        parts = path_obj.parts
+        lower_parts = [p.lower() for p in parts]
+        found_species = None
+        for tag in ('plants', 'plant'):
+            if tag in lower_parts:
+                idx = lower_parts.index(tag)
+                if idx + 1 < len(parts) - 1:
+                    found_species = parts[idx + 1]
+                    break
+        if not found_species:
+            for genus in KNOWN_PLANT_GENERA:
+                if genus.lower() in path_str:
+                    found_species = genus
+                    break
+        species = found_species or path_obj.parent.name or "unknown"
 
     elif any(x in path_str for x in ['shroom', 'fungi', 'mycelium', 'pleurotus', 'oyster']):
         organism = "fungi"
@@ -46,7 +73,7 @@ def detect_organism_from_path(file_path):
             species = "unknown_species"
         recording_type = "mycelium_recording"
 
-    elif any(x in path_str for x in ['human', 'eeg', 'eeg', 'ecg', 'patient', 'baby']):
+    elif any(x in path_str for x in ['human', 'eeg', 'ecg', 'patient', 'baby']):
         organism = "human"
         source = "EEG_Recording"
 
@@ -60,119 +87,24 @@ def detect_organism_from_path(file_path):
     return organism, species, recording_type, source
 
 
-def process_data_folder(data_folder='data', output_folder='data_converted'):
+def unique_output_file(output_path, stem, used_names):
+    """Return a .npz path for 'stem' that was not used earlier in this run.
+
+    Different sub-folders can contain files with the same name
+    (e.g. two 'BYB_Recording_2022-11-03_19_23_25.wav'). Without this the
+    second conversion silently overwrites the first one.
     """
-    Scan data folder and convert all biomedical signals to standardized NPZ format.
-    """
-    output_path = Path(output_folder)
-    output_path.mkdir(exist_ok=True)
+    name = f"{stem}.npz"
+    counter = 1
+    while name.lower() in used_names:
+        name = f"{stem}__{counter}.npz"
+        counter += 1
+    used_names.add(name.lower())
+    return output_path / name
 
-    data_path = Path(data_folder)
 
-    if not data_path.exists():
-        print(f"[ERROR] Data folder '{data_folder}' not found!")
-        return
-
-    stats = {
-        'wav': {'found': 0, 'success': 0, 'failed': 0},
-        'csv': {'found': 0, 'success': 0, 'failed': 0},
-        'edf': {'found': 0, 'success': 0, 'failed': 0},
-    }
-
-    files_processed = []
-    errors = []
-
-    for file_path in data_path.rglob('*'):
-        if not file_path.is_file():
-            continue
-
-        suffix = file_path.suffix.lower()
-        relative_path = file_path.relative_to(data_path)
-        output_file = output_path / f"{file_path.stem}.npz"
-
-        # Detect organism metadata from path
-        organism, species, recording_type, source = detect_organism_from_path(file_path)
-
-        try:
-            if suffix == '.wav':
-                stats['wav']['found'] += 1
-                print(f"Converting WAV: {relative_path}...", end=' ')
-                bio_signal = convert_wav(
-                    str(file_path),
-                    organism=organism,
-                    species=species,
-                    recording_type=recording_type,
-                    source=source,
-                    units="unknown"
-                )
-                bio_signal.save(str(output_file))
-                stats['wav']['success'] += 1
-                files_processed.append({
-                    'type': 'WAV',
-                    'organism': organism,
-                    'species': species,
-                    'source': str(relative_path),
-                    'output': output_file.name
-                })
-                print("[OK]")
-
-            elif suffix == '.csv':
-                stats['csv']['found'] += 1
-                print(f"Converting CSV: {relative_path}...", end=' ')
-                bio_signal = convert_csv(
-                    str(file_path),
-                    fs=1000,
-                    organism=organism,
-                    species=species,
-                    recording_type=recording_type,
-                    source=source,
-                    units="unknown"
-                )
-                bio_signal.save(str(output_file))
-                stats['csv']['success'] += 1
-                files_processed.append({
-                    'type': 'CSV',
-                    'organism': organism,
-                    'species': species,
-                    'source': str(relative_path),
-                    'output': output_file.name
-                })
-                print("[OK]")
-
-            elif suffix == '.edf':
-                stats['edf']['found'] += 1
-                print(f"Converting EDF: {relative_path}...", end=' ')
-                bio_signal = convert_edf(
-                    str(file_path),
-                    organism=organism,
-                    species=species,
-                    recording_type=recording_type,
-                    source=source,
-                    units="µV"
-                )
-                bio_signal.save(str(output_file))
-                stats['edf']['success'] += 1
-                files_processed.append({
-                    'type': 'EDF',
-                    'organism': organism,
-                    'species': species,
-                    'source': str(relative_path),
-                    'output': output_file.name
-                })
-                print("[OK]")
-
-        except (OSError, IOError, ValueError) as e:
-            error_msg = f"Error processing {relative_path}: {str(e)}"
-            print(f"[FAILED] {error_msg}")
-            errors.append(error_msg)
-            if suffix == '.wav':
-                stats['wav']['failed'] += 1
-            elif suffix == '.csv':
-                stats['csv']['failed'] += 1
-            elif suffix == '.edf':
-                stats['edf']['failed'] += 1
-
-    # Print summary
+def _print_and_save_report(output_path, stats, files_processed, errors):
+    """Print conversion summary and write conversion_report.json."""
     print("\n" + "=" * 60)
     print("CONVERSION SUMMARY - Standardized BioSignal Format")
     print("=" * 60)
@@ -190,10 +122,9 @@ def process_data_folder(data_folder='data', output_folder='data_converted'):
     print(f"Total: {total_found} files -> {total_success} converted, {total_failed} errors")
     print(f"Output folder: {output_path.absolute()}")
 
-    # Count by organism
     organism_counts = {}
-    for f in files_processed:
-        org = f.get('organism', 'unknown')
+    for entry in files_processed:
+        org = entry.get('organism', 'unknown')
         organism_counts[org] = organism_counts.get(org, 0) + 1
 
     print("\nBioSignals by organism:")
@@ -207,7 +138,6 @@ def process_data_folder(data_folder='data', output_folder='data_converted'):
         if len(errors) > 5:
             print(f"  ... and {len(errors) - 5} more")
 
-    # Save processing report
     report = {
         'total_found': total_found,
         'total_success': total_success,
@@ -217,11 +147,77 @@ def process_data_folder(data_folder='data', output_folder='data_converted'):
         'errors': errors,
         'organism_distribution': organism_counts
     }
-
     report_path = output_path / 'conversion_report.json'
     with open(report_path, 'w', encoding='utf-8') as f:
         json.dump(report, f, indent=2)
     print(f"\nReport saved to: {report_path}")
+
+
+def process_data_folder(data_folder='data', output_folder='data_converted'):
+    """
+    Scan data folder and convert all biomedical signals to standardized NPZ format.
+    """
+    output_path = Path(output_folder)
+    output_path.mkdir(exist_ok=True)
+    data_path = Path(data_folder)
+
+    if not data_path.exists():
+        print(f"[ERROR] Data folder '{data_folder}' not found!")
+        return
+
+    converters = {
+        '.wav': ('wav', convert_wav, {}),
+        '.csv': ('csv', convert_csv, {'fs': None}),
+        '.edf': ('edf', convert_edf, {'units': 'µV'}),
+    }
+    stats = {
+        'wav': {'found': 0, 'success': 0, 'failed': 0},
+        'csv': {'found': 0, 'success': 0, 'failed': 0},
+        'edf': {'found': 0, 'success': 0, 'failed': 0},
+    }
+    files_processed, errors, used_names = [], [], set()
+
+    for file_path in data_path.rglob('*'):
+        if not file_path.is_file():
+            continue
+        suffix = file_path.suffix.lower()
+        if suffix not in converters:
+            continue
+
+        fmt_key, converter_fn, extra_kwargs = converters[suffix]
+        relative_path = file_path.relative_to(data_path)
+        output_file = unique_output_file(output_path, file_path.stem, used_names)
+        organism, species, recording_type, source = detect_organism_from_path(file_path)
+
+        stats[fmt_key]['found'] += 1
+        print(f"Converting {fmt_key.upper()}: {relative_path}...", end=' ')
+        try:
+            kwargs = {
+                'organism': organism,
+                'species': species,
+                'recording_type': recording_type,
+                'source': source,
+                'units': 'unknown',
+                **extra_kwargs,
+            }
+            bio_signal = converter_fn(str(file_path), **kwargs)
+            bio_signal.save(str(output_file))
+            stats[fmt_key]['success'] += 1
+            files_processed.append({
+                'type': fmt_key.upper(),
+                'organism': organism,
+                'species': species,
+                'source': str(relative_path),
+                'output': output_file.name,
+            })
+            print("[OK]")
+        except (OSError, ValueError, RuntimeError, ImportError) as e:
+            error_msg = f"Error processing {relative_path}: {e}"
+            print(f"[FAILED] {error_msg}")
+            errors.append(error_msg)
+            stats[fmt_key]['failed'] += 1
+
+    _print_and_save_report(output_path, stats, files_processed, errors)
 
 
 if __name__ == '__main__':

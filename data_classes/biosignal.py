@@ -9,7 +9,6 @@ previous format.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import List, Optional, Dict, Any
 
 import numpy as np
@@ -84,47 +83,35 @@ class BioSignal(Signal):
         """Save BioSignal to NPZ using the project's schema.
 
         The file will contain arrays: signal, time, fs, channel_names and
-        string metadata fields. The `extra` dict is saved as a pickled
+        string metadata fields. The 'extra' dict is saved as a pickled
         object via allow_pickle=True.
         """
-        path = Path(file_path)
-        np.savez(
-            str(path),
-            signal=self.values.astype(np.float32),
-            time=self.time.astype(np.float64) if self.time is not None else np.array([],
-                                                                                     dtype=np.float64),
-            fs=np.float32(self.fs),
-            channel_names=np.array(self.channels, dtype=object),
+        self._save_npz(
+            file_path,
+            self.metadata.extra,
             organism=self.metadata.organism,
             species=self.metadata.species,
             recording_type=self.metadata.recording_type,
             units=self.metadata.units,
             source=self.metadata.source,
-            metadata=np.array(self.metadata.extra, dtype=object),
         )
 
     @classmethod
     def load(cls, file_path: str) -> "BioSignal":
-        """Load BioSignal from NPZ created by `save` or converters.
+        """Load BioSignal from NPZ created by 'save' or converters.
 
         Returns a BioSignal instance with Signal data and Metadata.
         """
-        data = np.load(file_path, allow_pickle=True)
-        time = data['time'] if len(data['time']) > 0 else None
-        signal = data['signal']
-        fs = float(data['fs'])
-        channels = list(data['channel_names'])
-        metadata_obj = data['metadata'].tolist() if isinstance(data['metadata'], np.ndarray) else data['metadata']
-        extra = metadata_obj if isinstance(metadata_obj, dict) else {}
+        core, extra, fields = cls._read_npz(file_path)
         meta = BioMetadata(
-            organism=str(data.get('organism', 'unknown')),
-            species=str(data.get('species', 'unknown')),
-            recording_type=str(data.get('recording_type', 'unknown')),
-            units=str(data.get('units', 'unknown')),
-            source=str(data.get('source', 'unknown')),
+            organism=str(fields.get('organism', 'unknown')),
+            species=str(fields.get('species', 'unknown')),
+            recording_type=str(fields.get('recording_type', 'unknown')),
+            units=str(fields.get('units', 'unknown')),
+            source=str(fields.get('source', 'unknown')),
             extra=extra,
         )
-        return cls(values=signal, fs=fs, channels=channels, time=time, metadata=meta)
+        return cls(**core, metadata=meta)
 
     def info(self) -> None:
         """Print information about all BioSignal attributes."""

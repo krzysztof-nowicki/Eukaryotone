@@ -62,7 +62,7 @@ def convert_mp3(file_path, channels=None, author=None, music_type=None,
     audio_array = y.astype(np.float32)
 
     n_samples = audio_array.shape[0]
-    time = np.linspace(0, n_samples / fs, n_samples, dtype=np.float64)
+    time = np.arange(n_samples, dtype=np.float64) / fs
 
     if channels is None:
         if n_channels == 1:

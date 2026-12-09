@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this project in your research or work, please cite it using the metadata below."
+type: software
+title: "Planty: BioSignal to Music Platform"
+abstract: "Multi-organism biosignal analysis, domain-agnostic Gestalt feature extraction, and neural music synthesis turning living electrophysiology into music."
+authors:
+  - family-names: "Nowicki"
+    given-names: "Krzysztof"
+    alias: "krzysztof-nowicki"
+    email: "krzysztofnowicki-99@wp.pl"
+repository-code: "https://github.com/krzysztof-nowicki/plant_signal_working_title"
+url: "https://github.com/krzysztof-nowicki/plant_signal_working_title"
+license: MIT
+date-released: "2026-12-09"
+keywords:
+  - biosignals
+  - plant-electrophysiology
+  - bio-music
+  - gestalt
+  - neural-music-synthesis
+  - flow-matching
+  - music-generation
