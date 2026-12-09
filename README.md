@@ -1,4 +1,4 @@
-# Planty: Bio-Music AI Platform
+# Planty: BioSignal to Music Platform
 
 Turning biosignals into music.
 
