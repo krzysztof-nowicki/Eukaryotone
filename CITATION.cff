@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this project in your research or work, please cite it using the metadata below."
 type: software
-title: "Planty: BioSignal to Music Platform"
+title: "Eukaryotone: BioSignal to Music Platform"
 abstract: "Multi-organism biosignal analysis, domain-agnostic Gestalt feature extraction, and neural music synthesis turning living electrophysiology into music."
 authors:
   - family-names: "Nowicki"
