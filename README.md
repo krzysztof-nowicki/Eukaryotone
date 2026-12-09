@@ -15,7 +15,7 @@ If you use Eukaryotone in your work, see [CITATION.cff](CITATION.cff) or cite it
   author       = {Nowicki, Krzysztof},
   title        = {Eukaryotone: BioSignal to Music Platform},
   year         = {2026},
-  url          = {https://github.com/krzysztof-nowicki/plant_signal_working_title},
+  url          = {[https://github.com/krzysztof-nowicki/Eukaryotone](https://github.com/krzysztof-nowicki/Eukaryotone)},
   license      = {MIT}
 }
 '''
