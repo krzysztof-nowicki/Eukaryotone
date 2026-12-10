@@ -98,7 +98,7 @@ SCALES: Dict[str, List[int]] = {
     "minor": [0, 2, 3, 5, 7, 8, 10],          # Natural Minor (Aeolian)
     "dorian": [0, 2, 3, 5, 7, 9, 10],         # Dorian mode - Celtic / Jazz
     "blues": [0, 3, 5, 6, 7, 10],             # Blues hexatonic
-    "chromatic": list(range(12)),             # Unconstrained chromatic
+    "chromatic": list(range(12)),        # Unconstrained chromatic
 }
 
 # Precalculated mel center frequencies (80 bands from 0 to 8000 Hz, Slaney formula)
@@ -641,6 +641,8 @@ def mel_to_ensemble_midi(
             continue
         bar_sal = np.mean(salience[:, s_f:e_f], axis=1)
         t_start, t_end = s_f / fps, e_f / fps
+        if t_end - t_start <= 0.05:
+            continue
         bass_peaks = (
             _pick_separated_peaks(bar_sal, pitches, 36, 55, scale, root, max_notes=1)
             if cello is not None else []
@@ -648,10 +650,10 @@ def mel_to_ensemble_midi(
         if bass_peaks and cello is not None:
             b_pitch = bass_peaks[0][0]
             if b_pitch == prev_bass and cello.notes:
-                cello.notes[-1].end = t_end * 0.96 + 0.04 * t_start
+                cello.notes[-1].end = max(cello.notes[-1].start + 0.02, t_end * 0.96 + 0.04 * t_start)
             else:
                 vel = int(np.clip(40 + 52 * (bar_e ** 0.85), 32, 94))
-                cello.notes.append(pretty_midi.Note(vel, b_pitch, t_start, t_end - 0.04))
+                cello.notes.append(pretty_midi.Note(vel, b_pitch, t_start, max(t_start + 0.02, t_end - 0.04)))
                 prev_bass = b_pitch
 
         pad_peaks = (
@@ -661,11 +663,11 @@ def mel_to_ensemble_midi(
         pad_pitches = tuple(p for p, _ in pad_peaks)
         if strings is not None and pad_pitches and pad_pitches == prev_pad and len(strings.notes) >= len(pad_pitches):
             for n in strings.notes[-len(pad_pitches):]:
-                n.end = t_end - 0.02
+                n.end = max(n.start + 0.02, t_end - 0.02)
         elif strings is not None and pad_pitches:
             for p_pitch in pad_pitches:
                 vel = int(np.clip(28 + 42 * (bar_e ** 0.9), 26, 74))
-                strings.notes.append(pretty_midi.Note(vel, p_pitch, t_start, t_end - 0.03))
+                strings.notes.append(pretty_midi.Note(vel, p_pitch, t_start, max(t_start + 0.02, t_end - 0.03)))
             prev_pad = pad_pitches
 
     # 2. Harmony bars (~0.9s+): Piano clean 2-note chord voicings with dynamic sustain pedal
