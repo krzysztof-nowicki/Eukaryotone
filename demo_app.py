@@ -6,12 +6,14 @@ Launch locally:
 Launch headless:
     python demo_app.py --host 0.0.0.0 --port 8000 --no-browser
 """
+# pylint: disable=too-many-lines
 from __future__ import annotations
 
 import argparse
 import base64
 from collections import OrderedDict
 import io
+import json
 import math
 import os
 from pathlib import Path
@@ -22,6 +24,7 @@ import time
 import urllib.request
 import uuid
 import wave
+import webbrowser
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException
@@ -267,7 +270,11 @@ def _load_input_signal(
                 first_arr = np.asarray(data[data.files[0]], dtype=np.float32)
                 if first_arr.ndim == 1:
                     first_arr = first_arr[:, None]
-                sig = BioSignal.from_parts(values=first_arr, fs=csv_fs_hz or 100.0)
+                sig = BioSignal.from_parts(
+                    values=first_arr,
+                    fs=csv_fs_hz or 100.0,
+                    channels=[f"Ch{i + 1}" for i in range(first_arr.shape[1])],
+                )
                 fmt_label = "Array NPZ"
     elif ext == ".wav":
         sig = _read_wav_fallback(file_path)
@@ -329,6 +336,7 @@ def _render_diagnostic_png(
     mel: np.ndarray,
     primary_pm: Any,
     audio: np.ndarray,
+    *,
     primary_mode: str,
     upsample: int,
 ) -> bytes:
@@ -394,13 +402,12 @@ def _render_diagnostic_png(
     return buf.getvalue()
 
 
-def _run_generation_pipeline(req: GenerateRequest) -> Dict[str, Any]:
-    """Execute load -> Gestalt -> GestaltFlow -> A5 SoundFont synthesis."""
-    t0 = time.perf_counter()
-    _, soundfont_path = _ensure_assets()
-    model, upsample, device, ckpt_name = _get_model()
-
-    n_frames = int(round(req.duration_s * FRAME_RATE))
+def _load_request_signal(
+    req: GenerateRequest,
+    n_frames: int,
+    soundfont_path: Path,
+) -> Tuple[Dict[str, Any], str]:
+    """Load an uploaded file or preset and remove any temporary upload."""
     tmp_path: Optional[Path] = None
     try:
         if req.source_kind == "preset":
@@ -431,19 +438,48 @@ def _run_generation_pipeline(req: GenerateRequest) -> Dict[str, Any]:
             soundfont_path=soundfont_path,
             source_kind=req.source_kind,
         )
+        return loaded, display_name
     finally:
         if tmp_path is not None and tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
 
-    gestalt = loaded["gestalt"]
+
+def _generate_mel(
+    gestalt: np.ndarray,
+    model: torch.nn.Module,
+    upsample: int,
+    device: str,
+) -> np.ndarray:
+    """Run the loaded model and return its predicted mel spectrogram."""
     tensor_in = torch.from_numpy(gestalt).unsqueeze(0).to(device)
     with _MODEL_LOCK, torch.no_grad():
         if hasattr(model, "sample") and getattr(model, "flow_matching", False):
             mel_out = model.sample(tensor_in, cfg_scale=CFG_SCALE)
         else:
             mel_out = model(tensor_in)
-    pred_mel = mel_out[0, :, :gestalt.shape[1] * upsample].cpu().numpy().astype(np.float32)
+    return mel_out[0, :, :gestalt.shape[1] * upsample].cpu().numpy().astype(np.float32)
 
+
+def _correlation_or_none(a: np.ndarray, b: np.ndarray) -> Optional[float]:
+    """Return correlation when both curves have enough finite, varying samples."""
+    mask = np.isfinite(a) & np.isfinite(b)
+    if int(np.sum(mask)) < 4:
+        return None
+    va, vb = a[mask], b[mask]
+    if float(np.std(va)) < 1e-6 or float(np.std(vb)) < 1e-6:
+        return None
+    value = float(np.corrcoef(va, vb)[0, 1])
+    return value if math.isfinite(value) else None
+
+
+def _synthesize_mode_outputs(
+    req: GenerateRequest,
+    loaded: Dict[str, Any],
+    pred_mel: np.ndarray,
+    upsample: int,
+) -> Tuple[Dict[str, Dict[str, Any]], Any, np.ndarray, str]:
+    """Synthesize each requested mode and return output summaries and the primary render."""
+    gestalt = loaded["gestalt"]
     modes: List[str] = ["ensemble", "piano"] if req.synth_mode == "both" else [req.synth_mode]
     outputs: Dict[str, Dict[str, Any]] = {}
     primary_pm = None
@@ -480,21 +516,10 @@ def _run_generation_pipeline(req: GenerateRequest) -> Dict[str, Any]:
 
         wav_url = _store_artifact(wav_bytes, "audio/wav", "wav")
         mid_url = _store_artifact(mid_bytes, "audio/midi", "mid")
-
         midi_m = extract_midi_metrics(pm, total_duration_s=req.duration_s)
         curves = extract_stage_curves(gestalt, pred_mel, pm, audio=audio, upsample=upsample)
         mel_m = follow_scores(gestalt, pred_mel, upsample=upsample)
         cond = get_conditioning_summary(desc)
-
-        def _corr(a: np.ndarray, b: np.ndarray) -> Optional[float]:
-            mask = np.isfinite(a) & np.isfinite(b)
-            if int(np.sum(mask)) < 4:
-                return None
-            va, vb = a[mask], b[mask]
-            if float(np.std(va)) < 1e-6 or float(np.std(vb)) < 1e-6:
-                return None
-            val = float(np.corrcoef(va, vb)[0, 1])
-            return val if math.isfinite(val) else None
 
         outputs[mode] = {
             "wav_url": wav_url,
@@ -513,14 +538,37 @@ def _run_generation_pipeline(req: GenerateRequest) -> Dict[str, Any]:
             "scale": cond["chosen_scale"],
             "lead_instrument": cond["chosen_ens_lead_inst"] if mode == "ensemble" else cond["chosen_piano_inst"],
             "activity_score": round(float(desc.activity_score), 3),
-            "midi_contour_follow": _corr(curves["gestalt_contour"], curves["midi_pitch"]),
-            "midi_energy_follow": _corr(curves["gestalt_energy"], curves["midi_velocity"]),
+            "midi_contour_follow": _correlation_or_none(curves["gestalt_contour"], curves["midi_pitch"]),
+            "midi_energy_follow": _correlation_or_none(curves["gestalt_energy"], curves["midi_velocity"]),
             "mel_contour_follow": (
                 round(float(mel_m["contour_follow"]), 3) if math.isfinite(mel_m["contour_follow"]) else None
             ),
         }
 
-    plot_bytes = _render_diagnostic_png(loaded, pred_mel, primary_pm, primary_audio, primary_mode, upsample=upsample)
+    return outputs, primary_pm, primary_audio, primary_mode
+
+
+def _run_generation_pipeline(req: GenerateRequest) -> Dict[str, Any]:
+    """Execute load -> Gestalt -> GestaltFlow -> A5 SoundFont synthesis."""
+    t0 = time.perf_counter()
+    _, soundfont_path = _ensure_assets()
+    model, upsample, device, ckpt_name = _get_model()
+    loaded, display_name = _load_request_signal(
+        req,
+        n_frames=int(round(req.duration_s * FRAME_RATE)),
+        soundfont_path=soundfont_path,
+    )
+    gestalt = loaded["gestalt"]
+    pred_mel = _generate_mel(gestalt, model, upsample, device)
+    outputs, primary_pm, primary_audio, primary_mode = _synthesize_mode_outputs(req, loaded, pred_mel, upsample)
+    plot_bytes = _render_diagnostic_png(
+        loaded,
+        pred_mel,
+        primary_pm,
+        primary_audio,
+        primary_mode=primary_mode,
+        upsample=upsample,
+    )
     plot_url = _store_artifact(plot_bytes, "image/png", "png")
 
     return {
@@ -914,12 +962,10 @@ document.getElementById("genBtn").addEventListener("click", async () => {
 
 def create_app() -> FastAPI:
     """Build the FastAPI application for the Eukaryotone demo."""
-    app = FastAPI(title="Eukaryotone Demo", version="1.0")
+    application = FastAPI(title="Eukaryotone Demo", version="1.0")
 
-    @app.get("/", response_class=HTMLResponse)
+    @application.get("/", response_class=HTMLResponse)
     def index() -> HTMLResponse:
-        import json
-
         presets = [
             {"id": pid, "label": spec["label"]}
             for pid, spec in PRESET_FILES.items()
@@ -928,7 +974,7 @@ def create_app() -> FastAPI:
         html = APP_HTML.replace("__PRESETS_JSON__", json.dumps(presets))
         return HTMLResponse(content=html)
 
-    @app.get("/api/health")
+    @application.get("/api/health")
     def health() -> Dict[str, Any]:
         ckpt_ok = PREFERRED_CHECKPOINT.exists() or FALLBACK_CHECKPOINT.exists()
         return {
@@ -938,14 +984,14 @@ def create_app() -> FastAPI:
             "supported_extensions": list(SUPPORTED_EXTENSIONS),
         }
 
-    @app.post("/api/generate")
+    @application.post("/api/generate")
     def generate_endpoint(req: GenerateRequest) -> Dict[str, Any]:
         try:
             return _run_generation_pipeline(req)
         except Exception as exc:  # pylint: disable=broad-exception-caught
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.get("/api/artifact/{key}")
+    @application.get("/api/artifact/{key}")
     def get_artifact(key: str) -> Response:
         with _ARTIFACTS_LOCK:
             item = _ARTIFACTS.get(key)
@@ -954,7 +1000,7 @@ def create_app() -> FastAPI:
         data, media_type = item
         return Response(content=data, media_type=media_type)
 
-    return app
+    return application
 
 
 app = create_app()
@@ -971,8 +1017,6 @@ def main() -> None:
     url = f"http://{args.host if args.host != '0.0.0.0' else '127.0.0.1'}:{args.port}"
     print(f"[Eukaryotone Demo] Starting at {url}")
     if not args.no_browser:
-        import webbrowser
-
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
 
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

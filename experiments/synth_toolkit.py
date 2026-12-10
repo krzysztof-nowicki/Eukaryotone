@@ -8,10 +8,11 @@ import numpy as np
 import pretty_midi
 
 from gestalt import SAMPLE_RATE
-from gestalt.audio import HOP_LENGTH, N_MELS
+from gestalt.audio import HOP_LENGTH
 from gestalt.midi_synth import (
     ENSEMBLE_PRESETS,
     INSTRUMENTS,
+    _harmonic_salience_matrix,
     create_pretty_midi,
     mel_to_ensemble_midi,
     mel_to_notes,
@@ -27,16 +28,6 @@ ABLATION_MODES = (
     "A4_signal_conditioned",
     "A5_gestalt_anchored",
 )
-
-_HARMONIC_WEIGHTS: Tuple[Tuple[int, float], ...] = (
-    (1, 1.00),
-    (2, 0.55),
-    (3, 0.35),
-    (4, 0.22),
-    (5, 0.14),
-    (6, 0.10),
-)
-
 
 @dataclass(frozen=True)
 class SignalDescriptor:
@@ -67,44 +58,12 @@ def _moving_avg(x: np.ndarray, window: int) -> np.ndarray:
     return np.convolve(padded, kernel, mode="valid").astype(np.float32)
 
 
-def _mel_freqs_16k(n_mels: int = N_MELS, fmax: float = SAMPLE_RATE * 0.5) -> np.ndarray:
-    f_sp = 200.0 / 3.0
-    min_log_hz = 1000.0
-    min_log_mel = min_log_hz / f_sp
-    logstep = np.log(6.4) / 27.0
-    max_mel = min_log_mel + np.log(fmax / min_log_hz) / logstep
-    mels = np.linspace(0.0, max_mel, n_mels)
-    hz = np.where(mels < min_log_mel, mels * f_sp, min_log_hz * np.exp(logstep * (mels - min_log_mel)))
-    return hz.astype(np.float32)
-
-
 def _harmonic_salience(mel01: np.ndarray, min_pitch: int = 36, max_pitch: int = 96) -> Tuple[np.ndarray, np.ndarray]:
     """Project (80, T) mel spectrogram onto harmonic pitch templates over MIDI [min_pitch..max_pitch]."""
-    freqs = _mel_freqs_16k(N_MELS, SAMPLE_RATE * 0.5)
-    valid_freqs = np.maximum(freqs, 1e-3)
-    pitches = np.arange(min_pitch, max_pitch + 1, dtype=np.int32)
-    sigma_semi = 0.70
-
-    mat = np.zeros((len(pitches), N_MELS), dtype=np.float32)
-    for row, pitch in enumerate(pitches):
-        f0 = 440.0 * (2.0 ** ((pitch - 69.0) / 12.0))
-        weights_sum = 0.0
-        for harm, h_weight in _HARMONIC_WEIGHTS:
-            fh = f0 * harm
-            if fh >= SAMPLE_RATE * 0.48:
-                break
-            semi_dist = 12.0 * np.log2(valid_freqs / fh)
-            kernel = np.exp(-0.5 * (semi_dist / sigma_semi) ** 2)
-            kernel[0] = 0.0
-            mat[row] += h_weight * kernel.astype(np.float32)
-            weights_sum += h_weight
-        row_norm = float(np.sum(mat[row]))
-        if row_norm > 1e-6 and weights_sum > 0:
-            mat[row] /= row_norm
-
+    pitches, templates = _harmonic_salience_matrix(min_pitch, max_pitch)
     band_floor = np.percentile(mel01, 20, axis=1, keepdims=True)
     mel_clean = np.maximum(mel01 - 0.60 * band_floor, 0.0) ** 1.35
-    return pitches, (mat @ mel_clean).astype(np.float32)
+    return pitches, (templates @ mel_clean).astype(np.float32)
 
 
 def compute_signal_descriptor(
