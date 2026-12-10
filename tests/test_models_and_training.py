@@ -71,10 +71,10 @@ def test_gestalt_architecture_no_batchnorm_and_batch_invariance() -> None:
         assert torch.allclose(m(x1)[0], m(x2)[0], atol=1e-5)
 
 
-def test_presets_losses_and_suite_matrix() -> None:
+def test_presets_losses_and_suite_matrix(tmp_path) -> None:
     """Verify light_weight/extended presets, loss builders, and 16-run benchmark matrix."""
     lw_name, lw_kwargs, lw_train = resolve_gestalt_preset("light_weight")
-    def_name, def_kwargs, _ = resolve_gestalt_preset("default")
+    def_name, def_kwargs, _ = resolve_gestalt_preset("default", configs_path=tmp_path / "missing.json")
     _, ext_kwargs, ext_train = resolve_gestalt_preset("extended")
 
     assert lw_name == def_name == "light_weight" and lw_kwargs == def_kwargs

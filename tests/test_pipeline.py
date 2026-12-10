@@ -114,6 +114,16 @@ def test_audio_synthesis_and_adaptive_rhythm(tmp_path, monkeypatch):
     fast_notes = sum(len(inst.notes) for inst in pm_fast.instruments)
     assert 0 < ens_notes < fast_notes
     assert any(len(inst.control_changes) > 0 for inst in pm_ens.instruments)
+
+    def fake_soundfont_render(pm, soundfont_path=None, fs=16000):
+        assert pm.instruments
+        assert soundfont_path is not None
+        return np.full(fs, 0.1, dtype=np.float32)
+
+    monkeypatch.setattr(
+        "gestalt.midi_synth.render_midi_soundfont",
+        fake_soundfont_render,
+    )
     audio_ens = synthesize_instrument(flux_mel, mode="ensemble")
     assert audio_ens.dtype == np.float32 and audio_ens.ndim == 1 and len(audio_ens) > 0
     pm_acoustic = mel_to_ensemble_midi(flux_mel, ensemble_instruments="acoustic")

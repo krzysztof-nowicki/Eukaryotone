@@ -34,6 +34,7 @@ GESTALT_CONFIGS_PATH = Path(__file__).resolve().parents[1] / "docs" / "gestalt_c
 
 _FALLBACK_PRESETS: Dict[str, Dict[str, Any]] = {
     "light_weight": {
+        "aliases": ["default"],
         "model_kwargs": {
             "channels": 128,
             "num_blocks": 2,
