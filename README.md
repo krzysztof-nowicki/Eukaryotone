@@ -1,36 +1,49 @@
 # Eukaryotone: BioSignal to Music Platform
 
-Turning biosignals into music.
+Turn biosignals into music.
 
 ## Interactive Signal-to-Music Demo
 
-Launch the research demo locally. It supports EDF, WAV, CSV, MP3, MIDI, and NPZ files, live microphone recording, and built-in organism presets.
+The demo converts biosignals and audio into music. It supports EDF, WAV, CSV, MP3, MIDI, and NPZ files, live microphone recording, and built-in organism presets.
 
-Install the Python dependencies:
+### Setup
 
 ```
 python -m pip install -r requirements.txt
 ```
 
-Then start the app:
+Start the demo:
 
 ```
 python demo_app.py
 ```
 
+On Windows, double-click [`launch_demo.bat`](launch_demo.bat). It uses `.venv` if present; otherwise, it runs `python` from your PATH.
 
-On Windows, you can instead double-click ['launch_demo.bat'](launch_demo.bat). It uses '.venv' if one exists; otherwise it runs the 'python' command on your PATH.
+### Required assets
 
-The demo also needs model weights and a SoundFont. Put the files at these paths:
+The demo requires a model checkpoint and a SoundFont. Download or provide them at these paths:
 
-- Model checkpoint: 'model/output/gestalt_flow_light_weight_classical_jazz_s2000_lr0.0005_b16_c8.0s.pth' ([download](https://huggingface.co/ChrisCodos/Gestalt-Light-Weight-v1.0/resolve/main/gestalt_flow_light_weight_classical_jazz_s2000_lr0.0005_b16_c8.0s.pth)). TODO: Add extended checkpoint option.
-- SoundFont: 'soundfonts/GeneralUser-GS.sf2' ([source](https://github.com/mrbumpy409/GeneralUser-GS)).
+- **Model checkpoint:** `model/output/gestalt_flow_light_weight_classical_jazz_s2000_lr0.0005_b16_c8.0s.pth` ([download](https://huggingface.co/ChrisCodos/Gestalt-Light-Weight-v1.0/resolve/main/gestalt_flow_light_weight_classical_jazz_s2000_lr0.0005_b16_c8.0s.pth)). The extended checkpoint can also be used.
+- **SoundFont:** `soundfonts/GeneralUser-GS.sf2` ([source and download](https://github.com/mrbumpy409/GeneralUser-GS)).
 
-Alternatively, set in .env 'EUKARYOTONE_CHECKPOINT_URL' and 'EUKARYOTONE_SOUNDFONT_URL' to direct download in the code.
+These large assets are not included in the repository. For hosted deployments, set `EUKARYOTONE_CHECKPOINT_URL` and `EUKARYOTONE_SOUNDFONT_URL` as environment variables to direct download URLs; the app downloads missing assets at startup. The app does not load a `.env` file automatically.
 
 ## Experiments & Results
 
-Experiment reports and results are WIP.
+Experiment reports and results are a work in progress.
+
+## Sources
+
+- [Free Music Archive](https://freemusicarchive.org/)
+- [Figshare dataset](https://figshare.com/s/65447c618656565467e6)
+- [PhysioNet ADFECGDB](https://physionet.org/content/adfecgdb/1.0.0/)
+- [PhysioNet CAPSLPDB](https://physionet.org/content/capslpdb/1.0.0/)
+- [Zenodo record 4430968](https://zenodo.org/records/4430968)
+- [Zenodo record 15571083](https://zenodo.org/records/15571083)
+- [MusicNet dataset](https://www.kaggle.com/datasets/imsparsh/musicnet-dataset)
+- [Jazz MIDI dataset](https://www.kaggle.com/datasets/saikayala/jazz-ml-ready-midi)
+- [Jazz vs. classical music dataset](https://www.kaggle.com/datasets/benfitzgerald3132/jazz-vs-classical-music-classification)
 
 ## License
 
@@ -40,7 +53,7 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 If you use Eukaryotone in your work, see [CITATION.cff](CITATION.cff) or cite it using the BibTeX/LaTeX entry below:
 
-'''bibtex
+```bibtex
 @software{nowicki2026eukaryotone,
   author       = {Nowicki, Krzysztof},
   title        = {Eukaryotone: BioSignal to Music Platform},
@@ -48,4 +61,4 @@ If you use Eukaryotone in your work, see [CITATION.cff](CITATION.cff) or cite it
   url          = {https://github.com/krzysztof-nowicki/Eukaryotone},
   license      = {MIT}
 }
-'''
+```
