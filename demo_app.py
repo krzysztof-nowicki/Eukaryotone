@@ -3,7 +3,7 @@
 Launch locally:
     python demo_app.py
 
-Launch headless (e.g., Codespaces / HF Spaces / Colab):
+Launch headless:
     python demo_app.py --host 0.0.0.0 --port 8000 --no-browser
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ from converters import convert_csv, convert_edf, convert_midi, convert_mp3, conv
 from data_classes.biosignal import BioSignal
 from data_classes.musicsignal import MusicSignal
 from experiments.common import extract_midi_metrics, extract_stage_curves, write_wav_pcm16
-from experiments.exp3_synth import get_conditioning_summary, synthesize_ablation
+from experiments.synth_toolkit import get_conditioning_summary, synthesize_ablation
 from gestalt import FRAME_RATE, SAMPLE_RATE, extract_gestalt, to_mono
 from model.gestalt_generate import follow_scores, load_model
 # pylint: enable=wrong-import-position
