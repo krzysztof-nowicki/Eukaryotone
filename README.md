@@ -1,24 +1,18 @@
 # Eukaryotone: BioSignal to Music Platform
 
-Turn biosignals into music.
+Turning biosignals into music.
 
 ## Interactive Signal-to-Music Demo
 
-The demo converts biosignals and audio into music. It supports EDF, WAV, CSV, MP3, MIDI, and NPZ files, live microphone recording, and built-in organism presets.
-
-### Setup
-
-```
-python -m pip install -r requirements.txt
-```
-
-Start the demo:
+[![Hugging Face Spaces](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Live%20Demo-blue)](https://huggingface.co/spaces/ChrisCodos/Eukaryotone)
+- **Try online**: Launch the interactive demo on **[Hugging Face Spaces](https://huggingface.co/spaces/ChrisCodos/Eukaryotone)**
+- **Run locally**: Supports `.edf`, `.wav`, `.csv`, `.mp3`, `.mid`, `.npz`, live microphone recording, and built-in organism presets:
 
 ```
 python demo_app.py
 ```
 
-On Windows, double-click [`launch_demo.bat`](launch_demo.bat). It uses `.venv` if present; otherwise, it runs `python` from your PATH.
+Or on Windows, double-click [`launch_demo.bat`](launch_demo.bat).
 
 ### Required assets
 
