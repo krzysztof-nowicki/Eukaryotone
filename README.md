@@ -8,9 +8,9 @@ Turning biosignals into music.
 - **Try online**: Launch the interactive demo on **[Hugging Face Spaces](https://huggingface.co/spaces/ChrisCodos/Eukaryotone)**
 - **Run locally**: Supports '.edf', '.wav', '.csv', '.mp3', '.mid', '.npz', live microphone recording, and built-in organism presets:
 
-'''
+```
 python demo_app.py
-'''
+```
 
 Or on Windows, double-click ['launch_demo.bat'](launch_demo.bat).
 
