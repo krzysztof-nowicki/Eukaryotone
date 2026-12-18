@@ -6,22 +6,22 @@ Turning biosignals into music.
 
 [![Hugging Face Spaces](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Live%20Demo-blue)](https://huggingface.co/spaces/ChrisCodos/Eukaryotone)
 - **Try online**: Launch the interactive demo on **[Hugging Face Spaces](https://huggingface.co/spaces/ChrisCodos/Eukaryotone)**
-- **Run locally**: Supports `.edf`, `.wav`, `.csv`, `.mp3`, `.mid`, `.npz`, live microphone recording, and built-in organism presets:
+- **Run locally**: Supports '.edf', '.wav', '.csv', '.mp3', '.mid', '.npz', live microphone recording, and built-in organism presets:
 
-```
+'''
 python demo_app.py
-```
+'''
 
-Or on Windows, double-click [`launch_demo.bat`](launch_demo.bat).
+Or on Windows, double-click ['launch_demo.bat'](launch_demo.bat).
 
 ### Required assets
 
 The demo requires a model checkpoint and a SoundFont. Download or provide them at these paths:
 
-- **Model checkpoint:** `model/output/gestalt_flow_light_weight_classical_jazz_s2000_lr0.0005_b16_c8.0s.pth` ([download](https://huggingface.co/ChrisCodos/Gestalt-Light-Weight-v1.0/resolve/main/gestalt_flow_light_weight_classical_jazz_s2000_lr0.0005_b16_c8.0s.pth)). The extended checkpoint can also be used.
-- **SoundFont:** `soundfonts/GeneralUser-GS.sf2` ([source and download](https://github.com/mrbumpy409/GeneralUser-GS)).
+- **Model checkpoint:** 'model/output/gestalt_flow_light_weight_classical_jazz_s2000_lr0.0005_b16_c8.0s.pth' ([download](https://huggingface.co/ChrisCodos/Gestalt-Light-Weight-v1.0/resolve/main/gestalt_flow_light_weight_classical_jazz_s2000_lr0.0005_b16_c8.0s.pth)). The extended checkpoint can also be used.
+- **SoundFont:** 'soundfonts/GeneralUser-GS.sf2' ([source and download](https://github.com/mrbumpy409/GeneralUser-GS)).
 
-These large assets are not included in the repository. For hosted deployments, set `EUKARYOTONE_CHECKPOINT_URL` and `EUKARYOTONE_SOUNDFONT_URL` as environment variables to direct download URLs; the app downloads missing assets at startup. The app does not load a `.env` file automatically.
+These large assets are not included in the repository. For hosted deployments, set 'EUKARYOTONE_CHECKPOINT_URL' and 'EUKARYOTONE_SOUNDFONT_URL' as environment variables to direct download URLs; the app downloads missing assets at startup. The app does not load an '.env' file automatically.
 
 ## Experiments & Results
 
@@ -47,7 +47,7 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 If you use Eukaryotone in your work, see [CITATION.cff](CITATION.cff) or cite it using the BibTeX/LaTeX entry below:
 
-```bibtex
+'''bibtex
 @software{nowicki2026eukaryotone,
   author       = {Nowicki, Krzysztof},
   title        = {Eukaryotone: BioSignal to Music Platform},
@@ -55,4 +55,4 @@ If you use Eukaryotone in your work, see [CITATION.cff](CITATION.cff) or cite it
   url          = {https://github.com/krzysztof-nowicki/Eukaryotone},
   license      = {MIT}
 }
-```
+'''
