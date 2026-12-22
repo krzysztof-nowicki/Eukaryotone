@@ -45,7 +45,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Citation
 
-If you use Eukaryotone in your work, see [CITATION.cff](CITATION.cff) or cite it using the BibTeX entry below (add the arXiv ID and Zenodo DOI once published):
+If you use Eukaryotone in your work, see [CITATION.cff](CITATION.cff) or cite it using the BibTeX entry below:
 
 ```bibtex
 @software{nowicki2026eukaryotone,
