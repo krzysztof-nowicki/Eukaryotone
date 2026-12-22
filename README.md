@@ -1,6 +1,6 @@
 # Eukaryotone: BioSignal to Music Platform
 
-Eukaryotone is an open-source platform for translating biological electrical recordings (plants, fungal mycelium, and an exploratory adult sleep EEG reference) into music without claiming to decode literal emotions in non-animal organisms. It pairs **Signal Gestalt** (a domain-agnostic 10 Hz contour-and-energy curve), **GestaltArchitecture / GestaltFlow** (a `BatchNorm`-free multi-rate flow-matched mel-spectrogram generator), and signal-conditioned **SoundFont MIDI synthesis** (`GeneralUser-GS.sf2` in solo `piano` and 5-instrument `ensemble` modes).
+Eukaryotone is an open-source platform for translating biological electrical recordings into music. It pairs **Signal Gestalt** (a domain-agnostic 10 Hz contour-and-energy curve), **GestaltArchitecture / GestaltFlow** (a `BatchNorm`-free multi-rate flow-matched mel-spectrogram generator), and signal-conditioned **SoundFont MIDI synthesis** (`GeneralUser-GS.sf2` in solo `piano` and 5-instrument `ensemble` modes).
 
 ## Interactive Signal-to-Music Demo
 
